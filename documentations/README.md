@@ -2,18 +2,11 @@
 
 ## 1. Purpose
 
-This documentation provides the reference for understanding, designing, developing, validating, deploying and maintaining CMA.
+This documentation provides the authoritative reference for understanding, designing, developing, validating, deploying and maintaining CMA.
 
-It is intended for software developers, software architects, system integrators, maintenance engineers and AI agents contributing to the project.
+It is intended for human contributors and AI agents.
 
-The documentation is organized to ensure:
-
-- Clarity and readability.
-- Ease of navigation.
-- Separation of functional and technical concerns.
-- Consistency and maintainability.
-- Traceability of requirements and architectural decisions.
-- Accessibility for both human contributors and AI agents.
+The objective is to maintain sufficient, accurate, consistent and accessible documentation without unnecessary complexity or duplication.
 
 ## 2. Documentation Structure
 
@@ -54,331 +47,125 @@ documentations/
     └── certificates-https.md
 ```
 
-The structure defines the organization of the documentation. It does not constitute a validated functional or technical scope.
+This structure defines the organization of the documentation, not the validated functional or technical scope of CMA.
 
-The files listed above are illustrative where their subject has not yet been specified. Additional files may be introduced within the existing directories as the documentation evolves.
+The listed files are illustrative where their subject has not yet been specified. Additional files may be introduced within existing directories when justified.
 
 ## 3. Document Responsibilities
 
-### 3.1. README.md
+### README.md
 
 Defines the documentation structure, document responsibilities and documentation management rules.
 
-It serves as the entry point to the project documentation.
-
 It must not contain product requirements or technical specifications.
 
-### 3.2. overview.md
+### overview.md
 
-Provides a high-level understanding of CMA.
+Describes the product purpose, system context, target environments, main capabilities, scope, general system constraints and terminology.
 
-Typical content:
+It provides a high-level understanding of CMA without detailed technical knowledge.
 
-- Product purpose and objectives.
-- System context.
-- Target environments.
-- Stakeholders and intended users.
-- Main capabilities.
-- Project scope and boundaries.
-- General system constraints.
-- Terminology and definitions.
+### architecture.md
 
-This document should remain accessible to readers without detailed technical knowledge of the system.
+Describes the overall software architecture, technology stack, components, responsibilities, boundaries, dependencies, interactions and deployment architecture.
 
-### 3.3. architecture.md
+It defines the current architecture without reproducing detailed technical specifications or architectural decision records.
 
-Describes the overall software architecture and the organization of the system.
+### functional-analysis/
 
-Typical content:
+Defines what CMA must do and how it must behave.
 
-- Architectural principles.
-- Technology stack.
-- Software components and their responsibilities.
-- Component boundaries and dependencies.
-- Component interactions.
-- Data and control flows.
-- Execution model.
-- Deployment architecture.
-- Architectural constraints.
+Each document covers a feature or coherent functional domain, including applicable requirements, business rules, states, transitions, expected outcomes and relevant failure or recovery behavior.
 
-This document describes the current architecture without reproducing detailed technical specifications or architectural decision records.
+Functional specifications must remain independent of implementation mechanisms unless explicitly validated constraints require otherwise.
 
-### 3.4. functional-analysis/
+Implementation-specific decisions belong to technical analysis and are not prerequisites for completing functional analysis unless they affect functional feasibility.
 
-Contains the functional specifications of CMA.
+### technical-analysis/
 
-Each document describes a feature or a coherent functional domain from a behavioral perspective, independently of its technical implementation whenever possible.
+Defines how the validated functional requirements and architecture are implemented.
 
-Typical content:
+Each document covers a coherent technical subject, such as algorithms, data models, scheduling, concurrency, internal software communication, persistence or resource management.
 
-- Feature purpose and scope.
-- Functional requirements.
-- Expected system behavior.
-- Business rules.
-- Functional constraints.
-- State transitions.
-- Interactions with other features.
-- Exceptional scenarios and edge cases.
-- Acceptance criteria.
-- Open functional questions.
+Technical specifications must remain consistent with validated functional requirements, architecture and constraints.
 
-Functional analysis documents define what the system must do, not how it must be implemented.
+### decisions/
 
-### 3.5. technical-analysis/
+Contains Architecture Decision Records (ADRs) documenting significant architectural and technical decisions.
 
-Contains the detailed technical specifications required to implement the system.
+An ADR describes the context, considered alternatives, decision, rationale and consequences.
 
-Each document addresses a technical mechanism, component or coherent technical subject.
+ADRs preserve decision history and do not replace current specifications.
 
-Typical content:
+Superseded ADRs must be preserved and linked to their replacements.
 
-- Technical objectives and constraints.
-- Implementation principles.
-- Algorithms and processing mechanisms.
-- Data models and data structures.
-- Scheduling and concurrency.
-- Resource management.
-- Persistence mechanisms.
-- Error handling and recovery mechanisms.
-- Performance considerations.
-- Technical limitations.
-- Open technical questions.
+### interfaces/
 
-Technical analysis documents must remain consistent with the functional requirements and the validated software architecture.
+Defines communication contracts between CMA and hardware components or external systems.
 
-### 3.6. decisions/
+- `overview.md`: Communication boundaries, supported interfaces and references to detailed specifications.
+- `internal/`: Interfaces between CMA and hardware components within the equipment, including the backplane protocol.
+- `external/`: Interfaces exposed to external consumers, including HTTP/HTTPS and SNMP.
 
-Contains Architecture Decision Records (ADRs).
+Detailed interface specifications define applicable operations, addressing, formats, protocol semantics, errors, timing constraints and compatibility requirements.
 
-An ADR records a significant architectural or technical decision, its context, its rationale and its consequences.
+Software interfaces between internal software components belong to `architecture.md` or `technical-analysis/`.
 
-Typical content:
+### operations/
 
-- Decision identifier and title.
-- Status.
-- Date.
-- Context and problem statement.
-- Considered alternatives.
-- Decision.
-- Rationale.
-- Consequences and trade-offs.
+Describes how CMA is installed, configured, deployed, operated, updated and maintained.
 
-ADRs preserve the history of significant decisions.
+Operational procedures should include relevant prerequisites, actions, expected results and recovery instructions.
 
-They do not replace functional specifications, technical specifications or the description of the current architecture.
+### security/
 
-When a decision is superseded, the original ADR must be preserved and linked to the new ADR.
+Defines the security requirements, architecture and mechanisms of CMA.
 
-### 3.7. interfaces/
+- `overview.md`: Security objectives, requirements, trust boundaries, risks and applicable regulatory constraints.
+- `authentication-authorization.md`: Identity, authentication, authorization, roles and permissions.
+- `credentials.md`: Credential and secret storage, protection and lifecycle.
+- `certificates-https.md`: TLS, certificate architecture, provisioning, trust and lifecycle.
 
-Contains the specifications of communication interfaces between CMA and other systems or hardware components.
+Additional security documents may be introduced when justified.
 
-Interface documentation defines communication contracts independently of their internal software implementation.
-
-#### interfaces/overview.md
-
-Provides an overview of the communication interfaces of CMA.
-
-Typical content:
-
-- Communication architecture.
-- Communication boundaries.
-- Supported interfaces and protocols.
-- Communicating entities and their responsibilities.
-- General communication constraints.
-- References to detailed interface specifications.
-
-#### interfaces/internal/
-
-Contains the specifications of interfaces between CMA and hardware components within the equipment.
-
-Typical content:
-
-- Communication protocols.
-- Addressing mechanisms.
-- Commands and operations.
-- Request and response formats.
-- Data encoding and representation.
-- Protocol timing constraints.
-- Protocol-specific error handling.
-- Compatibility and versioning.
-
-#### interfaces/external/
-
-Contains the specifications of interfaces exposed by CMA to external clients and systems.
-
-Typical content:
-
-- Supported communication protocols.
-- Available operations.
-- API and communication contracts.
-- Data formats and schemas.
-- Requests and responses.
-- Error codes.
-- Interface limitations.
-- Compatibility and versioning.
-- References to applicable security requirements.
-
-Software interfaces between internal software components are documented in architecture.md or technical-analysis/ rather than in interfaces/.
-
-### 3.8. operations/
-
-Contains the documentation required to install, configure, operate and maintain CMA.
-
-Typical content:
-
-- Installation procedures.
-- Deployment procedures.
-- System configuration.
-- Software update procedures.
-- Backup and restoration procedures, where applicable.
-- Operational diagnostics.
-- Troubleshooting.
-- Recovery procedures.
-- Maintenance procedures.
-
-Operations documentation should be practical, accurate and understandable by its intended audience.
-
-Procedures should describe prerequisites, required actions, expected results and recovery instructions where applicable.
-
-### 3.9. security/
-
-Contains the security specifications and cybersecurity-related documentation of CMA.
-
-#### security/overview.md
-
-Provides an overview of the security architecture and security principles.
-
-Typical content:
-
-- Security objectives.
-- Security requirements and constraints.
-- Trust boundaries.
-- Attack surfaces.
-- Threats and security risks.
-- Security mechanisms.
-- Security responsibilities.
-- Applicable regulatory requirements.
-
-#### security/authentication-authorization.md
-
-Defines authentication and authorization mechanisms.
-
-Typical content:
-
-- Identity management.
-- User and system authentication.
-- Authorization mechanisms.
-- Roles and permissions.
-- Access control.
-- Session management.
-- Authentication and authorization failure handling.
-
-#### security/credentials.md
-
-Defines credential and secret management.
-
-Typical content:
-
-- Credential categories.
-- Credential storage and protection.
-- Credential lifecycle.
-- Credential provisioning.
-- Credential modification and rotation.
-- Credential recovery and revocation.
-- Secret management.
-
-#### security/certificates-https.md
-
-Defines certificate management and secure HTTPS communication.
-
-Typical content:
-
-- TLS configuration.
-- Certificate architecture.
-- Certificate provisioning.
-- Certificate trust management.
-- Private key protection.
-- Certificate renewal and replacement.
-- Certificate expiration handling.
-- Certificate-related failure scenarios.
-
-Additional security documents may be introduced when justified by the project requirements.
-
-## 4. Documentation Management Rules
+## 4. Documentation Management
 
 ### 4.1. Single Source of Truth
 
-Each requirement, specification, constraint or system behavior must have one authoritative location.
+Each requirement, constraint, decision or specification must have one authoritative location.
 
-Other documents must reference the authoritative source instead of duplicating its content.
+Other documents must reference that location rather than reproduce its content.
 
-Use relative Markdown links to reference related documents whenever appropriate.
+Use relative Markdown links when referencing related documents.
 
 ### 4.2. Separation of Concerns
 
-Documentation must respect the following responsibilities:
+Respect the responsibilities defined in Section 3.
 
-| Documentation | Responsibility |
-|---|---|
-| Overview | What is the system and why does it exist? |
-| Architecture | How is the system organized? |
-| Functional analysis | What must the system do? |
-| Technical analysis | How must the system implement the expected behavior? |
-| Decisions | Why was a particular solution selected? |
-| Interfaces | How does the system communicate with other entities? |
-| Operations | How is the system installed, operated and maintained? |
-| Security | How is the system protected? |
+Cross-cutting subjects may appear in multiple documents when each document addresses a distinct concern.
 
-Cross-cutting subjects may be addressed in multiple documents when necessary, provided that each document respects its own responsibilities and references the authoritative source.
+Document constraints according to their nature and authoritative scope.
 
-### 4.3. Documentation Structure
+Do not combine functional behavior, technical mechanisms, interface contracts and architectural decisions into a single specification merely because they concern the same feature.
 
-- Respect the defined documentation structure.
-- Organize information by subject and responsibility.
+### 4.3. Structure and Naming
+
+- Organize documents by coherent subject and responsibility.
 - Prefer updating existing documents over creating redundant documents.
-- Create documents when justified by their scope and content.
-- Avoid unnecessary document fragmentation.
-- Avoid excessively large documents covering unrelated subjects.
-- Avoid unnecessary directory nesting.
-- Do not create empty placeholder documents.
+- Avoid unnecessary fragmentation, directory nesting and placeholder documents.
 - Obtain explicit user approval before significantly modifying the documentation structure.
+- Use descriptive English names in lowercase kebab-case.
 
-### 4.4. Naming Conventions
-
-Use descriptive English names for files and directories.
-
-File and directory names must use lowercase kebab-case.
-
-Examples:
-
-- `module-discovery.md`
-- `data-collection.md`
-- `alarm-management.md`
-- `polling-scheduler.md`
-
-The following exceptions apply:
+Exceptions:
 
 - `README.md` for documentation entry points.
-- ADR files, which use the format `ADR-NNN-short-title.md`.
+- ADR files use `ADR-NNN-short-title.md`, with unique and sequential identifiers.
 
-Example:
+### 4.4. Requirements and Acceptance Criteria
 
-`ADR-001-technology-stack.md`
+Requirements must be clear, consistent, unambiguous and verifiable.
 
-ADR identifiers must be unique and sequential.
-
-### 4.5. Requirements
-
-Requirements must be:
-
-- Clear.
-- Unambiguous.
-- Consistent.
-- Verifiable.
-- Traceable when appropriate.
-
-Use the following terminology consistently:
+Use the following terminology:
 
 | Keyword | Meaning |
 |---|---|
@@ -388,108 +175,57 @@ Use the following terminology consistently:
 | SHOULD NOT | Recommended prohibition |
 | MAY | Optional capability or permitted behavior |
 
-Functional requirements must be assigned stable and unique identifiers.
+Integrate requirements into their relevant thematic sections.
 
-Existing requirement identifiers must be preserved when requirements are modified.
+Use requirement identifiers when they provide meaningful traceability. Identifiers must be stable and unique.
 
-Retired requirement identifiers must not be reassigned to unrelated requirements.
+Preserve existing identifiers when requirements are modified. Retired identifiers must not be reassigned to unrelated requirements.
 
-Technical specifications and test cases should reference applicable functional requirements when this provides meaningful traceability.
+Define acceptance criteria only when they provide additional validation value.
 
-### 4.6. Decision and Validation Status
+Do not duplicate requirements in separate sections or acceptance criteria.
 
-Documentation must clearly distinguish:
+### 4.5. Decision and Validation Status
 
-- Validated requirements and decisions.
-- Proposed requirements and solutions.
-- Assumptions.
-- Open questions.
-- Out-of-scope capabilities.
-- Superseded decisions.
+Clearly distinguish validated requirements and decisions from proposals, assumptions, open questions, out-of-scope capabilities and superseded decisions.
 
-Proposals and assumptions must not be presented as validated specifications.
+Do not present unapproved proposals as validated specifications.
 
-Conflicts with previously validated requirements or decisions must be identified and resolved before modifying the authoritative specifications.
+Conflicts with validated decisions must be resolved before modifying authoritative specifications.
 
-### 4.7. Documentation Consistency
+### 4.6. Consistency and Maintenance
 
-When modifying documentation:
+When updating documentation:
 
-- Review the existing related documentation.
-- Identify affected requirements, specifications and decisions.
-- Update all impacted documents where necessary.
-- Preserve consistency between functional and technical specifications.
-- Preserve consistency between the architecture and validated architectural decisions.
+- Review related documents.
+- Identify and update affected specifications.
+- Preserve consistency with validated requirements and architecture.
 - Remove obsolete information from current specifications.
 - Preserve historical architectural decisions.
-
-Documentation must describe the intended and validated system behavior.
-
-Any known discrepancy between the documentation and the implementation must be explicitly identified rather than silently resolved.
+- Report material discrepancies between documentation and implementation.
 
 ## 5. Writing Guidelines
 
-### 5.1. Language
+- Write all documentation in English.
+- Use concise, precise language and consistent terminology.
+- Organize content according to its subject and complexity.
+- Group related requirements and behaviors.
+- Use tables, diagrams and examples when they improve understanding.
+- Prefer Mermaid for diagrams embedded in Markdown.
+- Avoid generic explanations, unnecessary repetition and excessive formalism.
 
-All documentation must be written in English.
+Document sections are not mandatory templates. Include only sections that provide meaningful information.
 
-Use consistent project terminology and avoid introducing multiple terms for the same concept.
+Open questions must be relevant to the document's scope. Questions belonging to another documentation type should be deferred or referenced in their appropriate location.
 
-### 5.2. Readability
+Specifications must be sufficient, not exhaustive.
 
-- Use clear, concise and precise language.
-- Use meaningful headings and subheadings.
-- Organize content in a logical reading order.
-- Prefer short paragraphs.
-- Use lists and tables when they improve readability.
-- Provide examples when they clarify complex behavior.
-- Avoid generic explanations that do not contribute to understanding the system.
-- Avoid unnecessary repetition.
-
-Documentation must remain understandable without requiring prior knowledge of the discussions that led to its creation.
-
-### 5.3. Document Organization
-
-The internal structure of each document must be adapted to its subject and complexity.
-
-Common sections may include:
-
-- Purpose.
-- Scope.
-- Requirements and constraints.
-- Specifications.
-- Expected behavior.
-- Error handling and edge cases.
-- Acceptance criteria.
-- Open questions.
-- References.
-
-These sections are guidelines rather than mandatory templates.
-
-Only include sections that provide meaningful information.
-
-### 5.4. Diagrams
-
-Use diagrams when they improve the understanding of:
-
-- System architecture.
-- Component interactions.
-- Communication sequences.
-- Data flows.
-- State transitions.
-- Decision flows.
-- Processing mechanisms.
-
-Prefer Mermaid for diagrams embedded in Markdown documents.
-
-Diagrams must complement written specifications and remain consistent with them.
+Conciseness must never result in the loss of validated requirements or decisions.
 
 ## 6. Documentation Lifecycle
 
-Documentation is maintained throughout the project lifecycle.
+Documentation evolves alongside CMA.
 
-Requirements, specifications and architectural decisions must be documented as they are validated.
+Validated requirements, constraints and decisions must be recorded and maintained throughout the project lifecycle.
 
-Documentation must evolve alongside the system and remain a reliable reference for development, testing, deployment and maintenance.
-
-The objective is not to maximize the amount of documentation, but to maintain sufficient, accurate and accessible information to understand, implement and maintain CMA.
+Documentation must remain a reliable reference for development, validation, deployment and maintenance.
