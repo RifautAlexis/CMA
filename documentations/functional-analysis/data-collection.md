@@ -6,7 +6,7 @@ This specification defines how CMA collects data from supported modules, represe
 
 It also defines the interaction between collection, module status, configuration operations and alarm evaluation.
 
-Physical protocol formats, implementation mechanisms, timeout values and retry algorithms are outside this document. The applicable discovery and topology behavior is defined in [Module Discovery and Lifecycle](module-discovery.md).
+Physical protocol formats, implementation mechanisms, timeout values and retry algorithms are specified separately.
 
 ## 2. Functional Context
 
@@ -16,7 +16,7 @@ Physical protocol formats, implementation mechanisms, timeout values and retry a
 - Validates returned data.
 - Maintains collection failure and retry state in memory.
 - Generates collection timestamps.
-- Sends discovery and collection results to `CMA.Core`.
+- Sends Discovery and collection results to `CMA.Core`.
 
 `CMA.Core`:
 
@@ -36,31 +36,27 @@ Each common cycle consists of:
 
 Discovery MUST complete before collection begins. Collection uses the reconciled topology produced by the preceding Discovery.
 
-The collection and configuration run processes supported modules sequentially. For each eligible module:
+For each eligible module, `CMA.Collection`:
 
-1. Execute eligible configuration operations for that module.
-2. Collect all readable data defined by its module definition.
-3. Validate the result.
-4. Send the result to `CMA.Core`.
-5. Continue with the next module.
+1. Executes eligible configuration operations.
+2. Collects all readable data defined by the module definition.
+3. Validates the result.
+4. Sends the result to `CMA.Core`.
+5. Continues with the next module.
 
-Collection results are sent individually; CMA.Collection does not wait for the complete run before sending a result.
-
-The cycle timing and topology input are defined in [Module Discovery and Lifecycle](module-discovery.md). The cycle interval includes physical execution time, not processing time inside `CMA.Core`.
+Collection results are sent individually. `CMA.Collection` does not wait for the complete run before sending a result.
 
 ## 4. Ordering and State Publication
 
 Messages sent by `CMA.Collection` to `CMA.Core` MUST preserve FIFO ordering.
 
-`CMA.Core` MUST process messages sequentially and complete one message before processing the next.
+`CMA.Core` MUST process messages sequentially and complete one message before processing the next one.
 
-This ordering MUST preserve:
+This ordering preserves:
 
-- Discovery before its corresponding collection results.
+- Discovery before corresponding collection results.
 - Collection-result emission order.
 - Ordering between cycles.
-
-The communication mechanism is a technical decision and is not specified here.
 
 Each accepted module collection result MUST be applied atomically before its alarms are evaluated. External consumers MUST NOT observe a partially applied module result.
 
@@ -82,7 +78,7 @@ Discovery MUST complete before collection or configuration begins.
 
 `CMA.Collection` MUST resolve duplicate identities and maintain the reconciled topology used by the collection run.
 
-`CMA.Core` MUST receive only the reconciled result and MUST NOT resolve physical discovery inconsistencies.
+`CMA.Core` MUST receive only the reconciled result and MUST NOT resolve physical Discovery inconsistencies.
 
 ### COL-FR-004 — Collection scope
 
@@ -98,7 +94,7 @@ Modules with status `Unreadable` MUST be collected only when their configured re
 
 For each eligible module, `CMA.Collection` MUST execute configuration operations before collecting that module's data.
 
-The detailed configuration request lifecycle is defined by the module-configuration specification.
+The detailed configuration request lifecycle belongs to the module-configuration specification.
 
 ### COL-FR-006 — Complete readable-data collection
 
@@ -108,7 +104,7 @@ There is no validated requirement for collection groups, per-entry frequencies, 
 
 A single physical request containing all required entries is the intended approach, subject to backplane protocol capabilities.
 
-After validating a module's collection result, `CMA.Collection` MUST transmit it immediately to `CMA.Core`. It MUST NOT wait for other modules to complete before transmitting the result.
+After validating a module's result, `CMA.Collection` MUST transmit it immediately to `CMA.Core`.
 
 ### COL-FR-007 — External consultation
 
@@ -119,8 +115,6 @@ HTTP, HTTPS and SNMP reads MUST use current state and MUST NOT trigger immediate
 Discovery and collection messages sent from `CMA.Collection` to `CMA.Core` MUST preserve FIFO ordering.
 
 `CMA.Core` MUST process each message fully before processing the next one.
-
-This ordering MUST preserve discovery before its corresponding collection results, collection-result emission order and ordering between cycles.
 
 ### COL-FR-009 — Collection result validity
 
@@ -138,11 +132,9 @@ Additional per-entry validity metadata is not required.
 
 `CMA.Core` MUST apply each accepted result atomically before evaluating alarms.
 
-External consumers MUST NOT observe a partially applied module result.
-
 Operational and configurable values are maintained in memory and are not persisted as operational state.
 
-## 7. Collection Timestamp
+## 6. Collection Timestamp
 
 ### COL-FR-011 — Module timestamp
 
@@ -158,7 +150,7 @@ The timestamp MUST:
 
 Individual data-entry timestamps are not required.
 
-## 8. Complete Collection Failure
+## 7. Complete Collection Failure
 
 ### COL-FR-012 — Failure handling
 
@@ -176,7 +168,7 @@ Timeouts, communication failures and unusable collection responses are complete 
 
 The physical timeout MUST prevent an unresponsive module from blocking the scheduler indefinitely.
 
-## 9. Failure Threshold and Unreadable Status
+## 8. Failure Threshold and Unreadable Status
 
 ### COL-FR-013 — Failure configuration
 
@@ -270,7 +262,7 @@ Successful Discovery alone MUST NOT reset the counter.
 
 The exact implementation of cycle tracking is technical.
 
-## 10. Identity Verification
+## 9. Identity Verification
 
 ### COL-FR-019 — Collection identity verification
 
@@ -299,7 +291,7 @@ If the identity does not match or the target is unreachable:
 
 Conditional writes based on identity SHOULD be considered if supported by the final protocol.
 
-## 11. Configuration Interaction
+## 10. Configuration Interaction
 
 Configuration requests are validated by `CMA.Core` and executed by `CMA.Collection` before collection of the target module.
 
@@ -322,7 +314,7 @@ Results remain protocol-independent:
 
 `CMA.Communication` maps these results to HTTP/HTTPS and SNMP representations.
 
-## 12. Alarm Interaction
+## 11. Alarm Interaction
 
 ### COL-FR-021 — Alarm evaluation input
 
@@ -332,7 +324,7 @@ If an alarm's underlying value is `null`, the alarm MUST transition to `Unknown`
 
 Alarm definitions are supplied by the module catalog and are not collected from physical modules.
 
-## 13. Remaining Functional Ambiguities
+## 12. Remaining Functional Ambiguities
 
 The following questions materially affect this functional domain and remain open:
 
@@ -346,26 +338,29 @@ The following questions materially affect this functional domain and remain open
 8. What happens if a retry response arrives after Discovery has removed or replaced the module?
 9. Does a successful configuration operation require an immediate read-back before the next collection?
 
-Event History, SNMP notifications and external status representations must be defined in their respective specifications rather than here.
+Event History, SNMP notifications and external status representations belong in their respective specifications.
 
-## 14. Related Technical Specifications
+## 13. Related Technical Specifications
 
-The following technical subjects remain open and must be specified separately:
+The following subjects remain open and belong in technical or interface specifications:
 
 - Backplane request and response formats.
 - Maximum request and response sizes.
-- Value-validation and corruption detection.
+- Value validation and corruption detection.
 - Physical timeouts, retries and cancellation.
 - FIFO message delivery, queue capacity and backpressure.
 - Cycle tracking and message correlation.
 - Resource and performance limits.
 
-## 15. Status
+## 14. Status and Traceability
 
-This specification contains the validated data-collection behavior currently established by the project. Protocol-dependent mechanisms and the remaining functional ambiguities above must be resolved in the appropriate specifications before implementation is finalized.
+This document defines the current functional baseline for module data collection.
 
-## 16. Traceability
+It is consistent with:
 
 - [Module Discovery and Lifecycle](module-discovery.md)
 - [CMA architecture](../architecture.md)
 - [CMA overview](../overview.md)
+- [Documentation structure and management rules](../README.md)
+
+The `COL-FR-*` identifiers are stable requirement identifiers for this functional domain.

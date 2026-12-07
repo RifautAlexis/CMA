@@ -4,31 +4,31 @@
 
 CMA is an embedded equipment monitoring and management system. It runs on a Linux-based master module and supervises electronic modules installed in an equipment backplane.
 
-CMA centralizes module discovery, data collection, current-state management, alarm evaluation, configuration operations and external access to equipment information.
+CMA centralizes module discovery, data collection, current-state management, alarm evaluation, module configuration and access through external interfaces.
 
-This document provides the high-level context and scope of CMA. Detailed functional behavior, technical mechanisms, interface contracts and architectural decisions belong in the corresponding documentation areas.
+This document provides the high-level context and scope of CMA. Detailed behavior, implementation mechanisms, communication contracts and architectural decisions belong in the corresponding documentation areas.
 
 ## 2. System Context
 
-CMA is positioned between the modules installed in the backplane and external users or supervision systems.
+CMA is the intermediary between the backplane modules and external users or supervision systems.
 
-The master module hosts CMA and communicates with the other modules through the backplane. External clients may include:
+External clients may include:
 
 - Operators using a web graphical user interface.
-- Applications using the HTTPS API.
+- Applications using the HTTP/HTTPS API.
 - Network Management Systems using SNMP version 3.
 
-The graphical user interface consumes the HTTPS API. It is not an independent business communication channel and must not access the backplane or business storage directly.
+The graphical user interface consumes the CMA API and does not access the backplane or business storage directly.
 
 ```mermaid
 flowchart LR
     Clients[External clients]
-    GUI[Web graphical user interface]
-    API[HTTPS API]
-    SNMP[SNMP v3 interface]
+    GUI[Web GUI]
+    API[HTTP/HTTPS API]
+    SNMP[SNMP v3]
     CMA[CMA]
-    BP[Electronic backplane]
-    Modules[Installed modules]
+    Backplane[Backplane]
+    Modules[Electronic modules]
 
     Clients --> GUI
     Clients --> API
@@ -36,8 +36,8 @@ flowchart LR
     GUI --> API
     API --> CMA
     SNMP --> CMA
-    CMA --> BP
-    BP --> Modules
+    CMA --> Backplane
+    Backplane --> Modules
 ```
 
 ## 3. Objectives
@@ -45,164 +45,177 @@ flowchart LR
 CMA is intended to:
 
 - Discover modules installed in the backplane.
-- Identify modules and determine whether compatible definitions are available.
-- Collect operational data periodically.
-- Maintain a representation of the current system state.
-- Evaluate module alarms at the master-module level.
-- Provide access to module parameters and configuration operations.
+- Identify modules and determine whether they are supported.
+- Collect module data periodically.
+- Maintain the current operational state in memory.
+- Evaluate analog and discrete alarms at the master-module level.
+- Read and modify supported module parameters.
 - Expose data, alarms and permitted operations to external systems.
-- Provide administration of CMA and selected Linux system parameters.
-- Maintain audit records, technical logs and a history of significant events.
-- Operate reliably and autonomously, including in environments without Internet access.
+- Administer CMA and selected Linux system parameters.
+- Maintain audit logs, technical logs and significant event history.
+- Operate autonomously, including without Internet access.
+- Recover predictably from communication failures, module changes and application restarts.
 
 ## 4. Equipment and Module Model
 
-The backplane provides physical slots for electronic modules. The current planning assumptions are:
+The backplane provides physical slots for electronic modules. Current constraints are:
 
-| Property | Current value or constraint |
+| Property | Current constraint |
 |---|---|
-| Maximum number of modules | 16, subject to confirmation of whether the master module is included |
-| Approximate number of module types | 50 |
-| Approximate data count per module | 10 to 100 |
-| Module addressing | Determined by physical slot |
-| Backplane communication | Sequential |
-| Topology | May change while CMA is running |
+| Maximum number of modules | Approximately 16; whether the master module is included remains open |
+| Approximate module types | 50 |
+| Approximate data entries per module | 10 to 100 |
+| Addressing | Determined by physical slot |
+| Communication | Sequential |
+| Topology | May change during operation |
 
-A module may be added, removed, moved or replaced during execution. CMA must therefore treat the topology as dynamic and periodically inspect the slots.
+Modules may be inserted, removed, replaced or relocated while CMA is running.
 
-Each module is characterized by:
+Each module is identified by:
 
-- `Type`
-- `Subtype`
-- `Microcontroller Version`
-- `Serial Number`
-- `Slot Address`
+- Type
+- Subtype
+- Firmware version
+- Serial number
+- Physical slot
 
-The combination of `Type`, `Subtype` and `Microcontroller Version` is used to select a compatible module definition. The `Serial Number` identifies the physical module instance. The `Slot Address` identifies its current location, not its identity.
+The persistent identity of a module is:
 
-Consequently, two physically different modules may have the same type information while having different serial numbers. This distinction is required to detect module replacement.
+```text
+Type + Subtype + FirmwareVersion + SerialNumber
+```
 
-The backplane protocol currently cannot distinguish a deliberately removed module from a physically present module that is defective or no longer responding. CMA must report detection or non-detection based on the available communication result and must not claim that a module was physically removed when only an absence of response is known.
+The slot identifies the current physical location and is not part of the persistent identity.
+
+The backplane may not distinguish an empty slot from an unresponsive or faulty module. CMA must not claim physical removal unless the communication protocol provides evidence for that conclusion.
 
 ## 5. Main Capabilities
 
-The planned CMA capability areas are:
-
-| Area | Purpose | Current scope status |
+| Capability | Purpose | Current status |
 |---|---|---|
-| Discovery and module management | Discover, identify and track modules and topology changes | Retained |
-| Data collection | Periodically collect module data and manage data validity | Retained |
-| Current-state management | Provide a shared current representation in memory | Retained |
-| Alarm management | Evaluate analog and discrete alarms at the master level | Retained |
-| Module configuration | Read and modify supported module parameters | Retained |
-| HTTPS API | Expose business and administrative operations securely | Retained |
+| Discovery and module lifecycle | Discover modules and track topology changes | Retained |
+| Data collection | Periodically collect and validate module data | Retained |
+| Current-state management | Maintain the latest operational representation in memory | Retained |
+| Alarm management | Evaluate analog and discrete alarms | Retained |
+| Module configuration | Read and modify supported parameters | Retained |
+| HTTP/HTTPS API | Provide external business and administration operations | Retained |
 | SNMP communication | Provide SNMP v3 monitoring, configuration and notifications | Retained |
-| MIB management | Define the SNMP representation of dynamic module data | Additional analysis required |
-| CMA configuration | Load, validate and manage CMA configuration | Retained |
+| Module definitions | Provide shared metadata and compatibility information | Retained |
+| CMA configuration | Manage CMA application settings | Retained |
 | Network management | Administer selected Linux network parameters | Retained |
 | Identity and access management | Authenticate users and control permissions | Retained |
 | Audit logging | Record security-relevant and administrative actions | Retained |
 | Application logging | Record technical operation and failures | Retained |
 | Event history | Record significant business events | Retained |
-| Module definitions | Provide shared metadata and compatibility definitions | Retained |
 | System lifecycle | Manage startup, shutdown, health and recovery | Retained |
 | Time management | Administer system time and synchronization | Retained |
 | Persistence and storage | Preserve information that must survive restart | Retained |
-| Graphical user interface | Provide a web-based operator interface | Analysis deferred |
-| Real-time communication | Provide spontaneous HTTPS notifications | Pending |
-| Import and export | Import or export module configurations | Retained |
-| System diagnostics | Provide advanced diagnostics and support bundles | Post-V1 |
+| Configuration import and export | Exchange module configurations | Retained; detailed behavior open |
+| Real-time HTTPS communication | Provide spontaneous HTTPS notifications | Pending |
+| Graphical user interface behavior | Define operator workflows and screens | Deferred analysis |
+| Advanced diagnostics | Provide diagnostic and support features | Post-V1 |
 | Software update and maintenance | Provide advanced update and rollback features | Post-V1 |
 
-These statuses describe the current planning baseline. A retained capability may still contain individual requirements that are pending definition, deferred or rejected.
+A retained capability may still contain requirements whose detailed behavior has not been defined.
 
 ## 6. State and Persistence Principles
 
-CMA must maintain operational current state in memory, including:
+CMA maintains current operational state in memory, including:
 
-- Currently detected modules.
-- Module identification information.
-- Most recently collected values.
+- Detected module instances.
+- Module identification and slot association.
+- Latest collected values.
 - Data validity.
 - Current alarm instances and states.
 
-Operational values and current alarm states are not persisted solely to restore their previous values after a restart. CMA must rebuild current state from data actually collected during the new execution.
+Operational values and current alarm states are not persisted solely to restore them after a restart. CMA rebuilds current state from information collected during the new execution.
 
-Information expected to survive a restart includes configuration, identities and credentials, SNMP configuration, certificates and keys, event history, audit logs and application logs. The final storage technology and allocation of information between storage mechanisms remain open.
+Information expected to survive a restart includes:
 
-The HTTPS API and SNMP interface should use a common current-state representation. A consultation request must not trigger a new backplane interrogation.
+- Supported module identities.
+- Alarm configurations.
+- CMA configuration.
+- Users, permissions and authentication information.
+- SNMP configuration.
+- Certificates and required keys.
+- Event history.
+- Audit logs.
+- Application logs.
 
-## 7. Performance and Availability Context
+The physical module is the source of truth for its configurable data values. CMA is the source of truth for alarm configuration.
 
-CMA is expected to support:
+## 7. Communication and Security Context
 
-- Up to 16 modules.
-- Approximately 50 supported module types.
-- Approximately 100 data items per module.
-- A target collection interval of three seconds.
-- A normally tolerated maximum interval of five seconds.
+The normal business API is HTTPS. HTTP may be explicitly enabled for development, integration or troubleshooting, but HTTP and HTTPS are mutually exclusive and CMA must never fall back automatically from HTTPS to HTTP.
 
-Some modules may require longer response times. Collection tolerances and scheduling must account for such modules without allowing external consultation requests to control the internal collection frequency.
+The SNMP interface uses SNMP version 3 exclusively.
 
-CMA must start with Linux, recover after an application crash and tolerate power loss or abrupt termination. The presence of a module must not be a prerequisite for CMA itself to start and operate; the detailed initialization and degraded-operation rules remain to be specified.
+Exposed operations require appropriate authentication and authorization. Credentials, private keys and other secrets must be protected and must not be exposed in logs.
 
-## 8. Security Context
+CMA must support both:
 
-The following security constraints are part of the current baseline:
+- A locally managed certificate authority for an installation.
+- Certificates supplied by a customer.
 
-- HTTPS is the default and normal business API mode. HTTP may be explicitly enabled for development, integration or troubleshooting; it is mutually exclusive with HTTPS and must never be selected through automatic fallback.
-- The SNMP interface uses SNMP version 3 exclusively.
-- Exposed operations require appropriate authentication and authorization.
-- Credentials, private keys and other secrets must be protected.
-- Sensitive information must not be written to logs.
-- Repeated authentication attempts and excessive API requests must be controlled.
-- CMA should not run entirely with Linux root privileges.
-- Initial HTTPS trust establishment must prevent certificate substitution and man-in-the-middle attacks.
+Initial trust establishment must protect against certificate substitution and man-in-the-middle attacks.
 
-CMA must support both a locally managed certificate authority for an installation and certificates supplied by the customer. Provisioning, renewal, replacement and trust-establishment procedures remain to be specified.
+## 8. Availability and Performance Context
+
+CMA must:
+
+- Start automatically with Linux.
+- Recover after an application crash.
+- Support orderly shutdown.
+- Tolerate module availability changes and power interruptions.
+- Continue operating when no supported module is detected.
+- Avoid allowing an unsupported or unresponsive module to prevent processing of other modules.
+
+The preferred common collection interval is three seconds. A normally acceptable maximum is five seconds, with exceptions for slower modules.
+
+External consultation must use current state and must not control or trigger the physical collection frequency.
 
 ## 9. Scope Boundaries
 
-The current baseline explicitly excludes or defers the following capabilities:
+The following capabilities are not currently part of the confirmed V1 scope:
 
-- Composite alarms are rejected.
-- An alarm specifically representing module communication loss is rejected.
-- External transmission of CMA logs to a Syslog server is rejected.
+- Composite alarms are not supported.
+- A dedicated module communication-loss alarm is not supported.
+- External transmission of CMA logs to a Syslog server is not supported.
 - Advanced diagnostics are post-V1.
 - Advanced software update and maintenance features are post-V1.
-- Real-time HTTPS communication is pending and is not part of the confirmed V1 scope.
-- Import and export are retained capabilities; their detailed formats, compatibility rules and failure behavior remain to be specified.
-- The complete graphical user interface behavior is deferred for later analysis.
+- Real-time HTTPS communication remains pending.
+- Detailed GUI behavior is deferred.
 
-Pending or deferred capabilities must not be treated as V1 requirements until explicitly validated.
+Pending, deferred and post-V1 capabilities must not be treated as validated V1 requirements.
 
 ## 10. Terminology
 
 | Term | Definition |
 |---|---|
-| Backplane | Electronic infrastructure that hosts and communicates with modules. |
+| Backplane | Electronic infrastructure hosting and communicating with modules. |
 | Master module | Hardware module hosting Linux and CMA. |
 | Slot | Physical location used to address a module. |
-| Module instance | A physical module identified by its serial number. |
-| Module definition | Shared description of a supported module category or variant. |
+| Module instance | Logical representation of a physical module identified by its persistent identity. |
+| Module definition | Description of a supported module type, variant or firmware version. |
 | Current state | In-memory representation of the latest known operational state. |
-| Detected | A module for which CMA has obtained the required identification or communication result; exact state semantics remain to be specified. |
-| Non-detected | A module for which CMA cannot currently establish the required detection or communication; this does not prove physical removal. |
-| Alarm instance | Current representation of an evaluated alarm associated with a detected module. |
+| Empty | No module was detected during Discovery. |
+| Available | A supported module is detected and eligible for normal operations. |
+| Unreadable | A supported module is detected, but complete collection has failed the configured threshold. |
+| Unsupported | A module is detected but no compatible definition exists. |
 
-The exact detection state model is still open and the terminology above must not be interpreted as validating the currently proposed `Unknown`, `Detected`, `NotDetected` and `Unsupported` state set.
+The detailed state transitions and collection behavior are defined in the functional-analysis documents.
 
 ## 11. Open Context Questions
 
-The following questions affect the high-level interpretation of the system and remain open:
+The following questions remain open at overview level:
 
 1. Does the maximum of 16 modules include the master module?
-2. What exact backplane protocol, timing model and resource limits apply?
-3. What is the definitive V1 boundary within the retained capability areas?
-4. What degraded-operation behavior is required when individual modules, storage or system services are unavailable?
-5. What regulatory, deployment or customer security requirements apply?
+2. What exact backplane protocol and resource limits apply?
+3. What is the definitive V1 boundary within retained capabilities?
+4. What regulatory or customer security requirements apply?
+5. What persistence technology and deployment constraints apply?
 
-These questions must be resolved in the relevant functional, technical, interface or security specifications before the affected behavior is considered definitive.
+These questions must be resolved in the relevant specifications before affected behavior is considered final.
 
 ## 12. References
 

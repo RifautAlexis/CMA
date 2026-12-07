@@ -2,35 +2,50 @@
 
 ## 1. Purpose and Scope
 
-This document describes the validated high-level architecture of CMA. It defines the application structure, component responsibilities, dependencies, principal data flows and lifecycle constraints.
+This document describes the validated high-level architecture of CMA.
 
-It does not define detailed scheduling algorithms, database schemas, module-definition formats, API contracts, configuration schemas or implementation-specific class structures.
+It defines:
+
+- The application structure.
+- Project responsibilities and boundaries.
+- Main dependencies and data flows.
+- Runtime and deployment model.
+- Configuration and lifecycle principles.
+
+Detailed functional behavior, physical protocol contracts, persistence schemas and implementation algorithms belong in their respective specifications.
 
 ## 2. Architectural Style and Deployment
 
-CMA uses a modular monolithic architecture composed of six .NET projects and executes as a single .NET process on the Linux master module.
+CMA uses a modular monolithic architecture composed of six .NET projects:
 
-The process is managed as a `systemd` service. The application is deployed as one runtime unit, while its internal responsibilities are separated into projects with explicit boundaries.
+- `CMA.Host`
+- `CMA.Collection`
+- `CMA.Core`
+- `CMA.Communication`
+- `CMA.Contracts`
+- `CMA.Infrastructure`
+
+All projects execute within one .NET process on the Linux master module.
+
+The process is managed as a `systemd` service. The application is deployed as one runtime unit, while project boundaries separate responsibilities and dependencies.
 
 ```mermaid
 flowchart TB
-    Host[CMA.Host]
+    Clients[External clients]
     Communication[CMA.Communication]
-    Core[CMA.Core]
+    Host[CMA.Host]
     Collection[CMA.Collection]
+    Core[CMA.Core]
     Contracts[CMA.Contracts]
     Infrastructure[CMA.Infrastructure]
     Backplane[Backplane]
     Storage[Persistent storage]
-    External[HTTPS or explicitly enabled HTTP clients]
-    SNMP[SNMP v3 clients]
 
-    External --> Communication
-    SNMP --> Communication
+    Clients --> Communication
     Communication --> Core
     Communication --> Host
-    Host --> Core
     Host --> Collection
+    Host --> Core
     Collection --> Core
     Collection --> Backplane
     Core --> Infrastructure
@@ -41,7 +56,7 @@ flowchart TB
     Infrastructure --> Storage
 ```
 
-## 3. Projects and Responsibilities
+## 3. Project Responsibilities
 
 ### 3.1. `CMA.Host`
 
@@ -55,283 +70,240 @@ flowchart TB
 - Application startup and graceful shutdown.
 - Controlled application configuration changes.
 - Providing the active backplane family definition to `CMA.Collection`.
+- Coordinating component reinitialization when configuration changes.
 
-`CMA.Host` owns the configuration management service. Components must consume the validated in-memory configuration and must not read or modify the configuration file directly.
+Components must consume the validated in-memory configuration. They must not read or modify the configuration file directly.
 
 ### 3.2. `CMA.Collection`
 
-`CMA.Collection` is the sole component allowed to communicate directly with the backplane. It is responsible for:
+`CMA.Collection` is the only project allowed to communicate directly with the backplane.
 
-- Module discovery.
-- Periodic module data collection.
-- Physical backplane communication.
-- Reading and writing module configuration parameters.
-- Scheduling all backplane communication operations.
+It is responsible for:
+
+- The common scheduling cycle.
+- Module Discovery.
+- Physical module data collection.
+- Physical module configuration operations.
+- Backplane communication.
+- Serialized physical communication operations.
 - Maintaining the reconciled physical topology in memory.
-- Resolving discovery inconsistencies and duplicate module identities.
+- Resolving Discovery inconsistencies and duplicate identities.
 - Validating collected data.
 - Generating collection timestamps.
-- Transmitting discovery and collection results to `CMA.Core`.
+- Maintaining collection failure and retry state.
+- Sending Discovery and collection results to `CMA.Core`.
 
-Discovery, collection and module configuration operations share a common scheduler. Physical communication operations are serialized.
-
-The scheduler executes one recurring cycle at a time. Each cycle first interrogates all slots in the configured backplane family, reconciles the physical topology and submits one complete discovery result to `CMA.Core`. It then processes supported modules identified by that discovery phase without waiting for `CMA.Core` to process the result. The target interval between cycle starts is configured by the mandatory `cycleIntervalSeconds` application property.
-
-The cycle interval includes physical execution time for both runs but excludes processing time inside `CMA.Core`. The next cycle waits for the remaining interval, if any, and starts immediately when the cycle has already consumed the interval. Cycles do not overlap and missed cycles do not accumulate. The first cycle starts immediately after collection initialization.
-
-The limit on configuration operations processed in a cycle, operation timeouts and retry policies remain open technical decisions.
+Discovery, collection and configuration operations share the common scheduler.
 
 ### 3.3. `CMA.Core`
 
 `CMA.Core` is responsible for:
 
 - The supported module catalog.
-- Discovered module instances.
-- Module identity and lifecycle management.
-- In-memory current module state.
-- Alarm instantiation, configuration and evaluation.
-- Business validation of module configuration operations.
-- Validation and logical processing of module configuration imports.
-- Reconciling logical module instances with the physical topology received from `CMA.Collection`.
+- Logical module instances and their lifecycle.
+- Reconciliation of logical module state with the topology received from `CMA.Collection`.
+- Current operational and configurable values.
+- Alarm definitions, configurations and evaluation.
+- Business validation of module configuration requests.
+- Applying collection results atomically.
 - Providing current application state to external consumers.
 
-`CMA.Core` must remain independent of the physical backplane communication implementation. Module configuration operations must pass business validation in `CMA.Core` before physical execution by `CMA.Collection`.
-
-`CMA.Core` is not responsible for resolving inconsistencies originating from physical discovery.
+`CMA.Core` must remain independent of physical backplane implementation details. It must not communicate directly with physical modules or resolve inconsistencies originating from physical Discovery.
 
 ### 3.4. `CMA.Communication`
 
 `CMA.Communication` is responsible for:
 
 - The HTTP/HTTPS API.
-- The SNMP agent.
+- The SNMP v3 agent.
 - Hosting the Angular application through ASP.NET Core.
+- Translating protocol-specific requests and responses.
+- Forwarding external operations to common application services.
 
-External interfaces use common application services and must not duplicate business logic. Reading operational data through HTTPS, HTTP when explicitly enabled, or SNMP must not directly trigger a physical collection operation.
+External interfaces must not duplicate business logic or bypass `CMA.Core`.
+
+Reading current operational data through an external interface must not trigger physical collection.
 
 ### 3.5. `CMA.Contracts`
 
-`CMA.Contracts` contains shared contracts required for communication between projects.
+`CMA.Contracts` contains contracts shared between projects when sharing is required.
 
-Domain-specific abstractions remain in their owning project when sharing them is unnecessary. `CMA.Contracts` must not become an indiscriminate container for all domain types.
+Domain-specific abstractions and models should remain in their owning project when cross-project sharing is unnecessary. `CMA.Contracts` must not become a general container for all types.
 
 ### 3.6. `CMA.Infrastructure`
 
-`CMA.Infrastructure` contains persistence and other technical implementations of abstractions required by the application.
+`CMA.Infrastructure` contains technical implementations of abstractions required by other projects, including persistence.
 
-Other projects must not directly depend on a specific persistence technology. SQLite is the preferred current candidate, but the persistence technology remains an open technical decision.
+Other projects must not directly depend on a specific persistence technology.
 
-## 4. Dependency and Boundary Rules
+SQLite is the preferred current candidate, but the persistence technology remains an open technical decision.
+
+## 4. Architectural Boundaries
 
 The following boundaries are mandatory:
 
 - Only `CMA.Collection` communicates directly with the backplane.
-- `CMA.Core` contains business rules and does not depend on physical communication implementation details.
-- `CMA.Communication` exposes capabilities through application services and does not implement duplicate business rules.
-- `CMA.Host` controls lifecycle and application configuration.
-- `CMA.Infrastructure` hides persistence and other technical mechanisms behind abstractions.
-- Shared contracts are added to `CMA.Contracts` only when cross-project sharing is justified.
-- External clients never control the collection frequency by issuing consultation requests.
+- `CMA.Core` owns business rules and logical state.
+- `CMA.Communication` exposes operations through common application services.
+- `CMA.Host` owns lifecycle and application configuration management.
+- `CMA.Infrastructure` hides persistence and other infrastructure mechanisms.
+- External clients do not control collection frequency through consultation requests.
+- The GUI does not access the backplane or business storage directly.
 
-## 5. Supported Module Catalog
+## 5. Runtime Processing Model
 
-CMA maintains a catalog of supported module definitions owned logically by `CMA.Core`.
+`CMA.Collection` manages one non-overlapping recurring cycle:
 
-A definition is uniquely selected by:
+1. Discovery.
+2. Collection and configuration.
 
-- Type.
-- Subtype.
-- Firmware version.
+Discovery interrogates the configured physical slots and produces one complete reconciled topology result.
 
-Different firmware versions of the same type and subtype may expose different data, configurable parameters and alarms.
+After submitting the Discovery result, `CMA.Collection` immediately starts collection and configuration without waiting for `CMA.Core` to process the result.
 
-A definition contains:
+Collection results are emitted individually as modules are processed.
 
-- Supported operational and configurable data.
-- Data types, units and relevant metadata.
-- Read and write capabilities.
-- Analog alarm definitions.
-- Discrete alarm definitions.
-- Default alarm configuration.
+Communication from `CMA.Collection` to `CMA.Core` is asynchronous and FIFO ordered. `CMA.Core` processes messages sequentially and fully processes each message before processing the next one.
 
-Alarm definitions are built into the catalog and are not retrieved from physical modules. Each alarm definition has a stable identifier, a reference to monitored data and default configuration including enabled state, thresholds and severity.
+This ordering preserves:
 
-The representation and storage format of definitions remain open technical decisions. Protocol-specific details remain the responsibility of `CMA.Collection` or the applicable external-interface implementation.
+- Discovery before corresponding collection results.
+- Collection-result emission order.
+- Ordering between cycles.
+- Ordering around topology-reset messages.
 
-## 6. Module Identity and Lifecycle
+The exact communication mechanism, queue behavior and backpressure policy remain technical decisions.
 
-`CMA.Collection` owns the reconciled physical topology. `CMA.Core` owns logical module instances and current operational state. A topology entry includes:
+## 6. Module and State Ownership
 
-- Physical slot.
-- Status: `Empty`, `Available`, `Unreadable` or `Unsupported`.
-- Type.
-- Subtype.
-- Firmware version.
-- Serial number.
+`CMA.Collection` owns the current physical topology, including slot status and detected identity information.
 
-Empty slots are represented by null identity properties. The topology contains one entry for every slot and is not persisted.
+`CMA.Core` owns:
 
-The persistent identity is:
+- Logical module instances.
+- Current operational and configurable values.
+- Alarm configurations and states.
+- Persisted module identity and alarm configuration access.
 
-```text
-Type + Subtype + FirmwareVersion + SerialNumber
-```
+The physical topology is not persisted.
 
-The slot is not part of persistent identity. It represents the module's current physical location and is used for subsequent collection and configuration operations.
+The physical module is the source of truth for configurable data values. CMA is the source of truth for alarm configuration.
 
-CMA supports module addition, removal, replacement and relocation during runtime. Relocation updates the slot association without changing the persistent identity.
+Operational values and current alarm states are maintained in memory and are not persisted solely for restoration after restart.
 
-Different firmware versions of the same physical module are distinct persistent identities.
+## 7. Backplane Family Configuration
 
-Persisted alarm configuration is retained indefinitely, including while a module is absent. Explicit deletion of obsolete persisted module records and associated alarm configurations must be supported.
+Each backplane family defines:
 
-For an unsupported module, CMA logs its detection and physical slot. No generic definition, raw data collection or alarm instantiation is required for unsupported modules at this stage.
+- Family identifier.
+- Number of physical slots.
+- Slot addressing.
 
-## 7. Alarm Initialization and Evaluation
+The active family is defined in application configuration and is provided by `CMA.Host` to `CMA.Collection`.
 
-Discovery, alarm instantiation and alarm evaluation are separate operations.
+The number of physical slots must not be hardcoded in the Discovery mechanism.
 
-For a newly discovered supported module:
+Changing the active family through the authorized API must not require restarting the complete application.
 
-1. `CMA.Collection` discovers and identifies the module.
-2. The corresponding catalog definition is resolved.
-3. `CMA.Core` reconciles the complete topology and creates or updates the module instance.
-4. `CMA.Core` instantiates the catalog's analog and discrete alarms.
-5. A previously persisted alarm configuration is restored when available; otherwise catalog defaults are applied.
-6. Alarm states initially become `Unknown`.
-7. `CMA.Collection` collects operational data and transmits the result.
-8. `CMA.Core` applies the result atomically and evaluates alarms.
+The controlled reinitialization is:
 
-Alarm management and evaluation are performed exclusively by the master module.
-
-## 8. Current State and Persistence
-
-`CMA.Core` maintains current operational data and configurable data values in memory.
-
-The following information is persisted:
-
-- Discovered supported module identities.
-- Module-specific alarm configurations.
-
-Persisted identities and alarm configurations are retained even when a module is no longer present. Current operational values, configurable data values and current alarm states are not persisted as state to restore after restart.
-
-The physical module is the source of truth for configurable data values. Discovery or rediscovery must not automatically overwrite physical configuration. CMA is the source of truth for alarm configuration.
-
-## 9. Module Configuration Import and Export
-
-Module configuration import and export are validated CMA capabilities. Detailed behavior remains to be specified separately.
-
-An exported configuration includes:
-
-- Configurable data values available in the current in-memory module state.
-- Analog alarm configuration.
-- Discrete alarm configuration.
-
-An imported configuration may target another compatible physical module with a different serial number. Compatibility rules, file formats, validation, execution sequencing and partial-failure handling remain open.
-
-Import is an explicit operation and is not performed automatically during discovery.
-
-## 10. Backplane Family Changes
-
-CMA supports a predefined set of backplane families. Each family defines a fixed physical topology, including its identifier, number of slots and slot-addressing scheme.
-
-The active family is configured in the application configuration. It may be changed manually in the configuration file or through the API.
-
-An API-initiated family change must not require a complete application restart. CMA performs a controlled reinitialization:
-
-1. Complete the current scheduling cycle.
-2. Suspend the common backplane scheduler.
+1. Complete the current Collection cycle.
+2. Suspend the `CMA.Collection` scheduler.
 3. Cancel pending module configuration operations.
-4. Provide the new family definition to `CMA.Collection`.
-5. Clear and reinitialize the `CMA.Collection` topology.
+4. Provide the new family definition.
+5. Clear and reinitialize the physical topology.
 6. Submit a topology-reset message to `CMA.Core`.
-7. Resume the scheduler, starting immediately with discovery.
+7. Resume the scheduler with a new Discovery.
 
-When `CMA.Core` processes the reset message, it removes current module instances and runtime states without deleting persisted identities or alarm configurations. FIFO ordering places old results before the reset and new-family results after it. `CMA.Collection` does not wait for reset processing before resuming.
+When `CMA.Core` processes the reset, it removes current module instances and runtime states without deleting persisted identities or alarm configurations.
 
-The API and SNMP agent remain available during this operation.
+FIFO ordering places results from the previous family before the reset and results from the new family after it.
 
-## 11. Application Configuration Management
+`CMA.Collection` does not wait for `CMA.Core` to process the reset before resuming.
+
+## 8. Application Configuration
 
 The application configuration file is the sole persistent source of truth for application settings.
 
 At startup, `CMA.Host`:
 
 1. Loads the configuration file.
-2. Validates its contents.
-3. Creates a typed, validated in-memory representation.
-4. Initializes the application components.
+2. Validates it.
+3. Creates the typed validated configuration.
+4. Initializes application components.
 
-Invalid configuration prevents application startup and produces appropriate logs.
+Invalid configuration prevents application startup.
 
-During runtime, the validated in-memory configuration is authoritative. Components do not directly read or modify the file.
+During runtime, the validated in-memory configuration is authoritative.
 
-The configuration management service is responsible for:
+Only explicitly authorized properties may be modified through the API. Depending on the property, a change may be:
 
-- Loading and validating configuration.
-- Distributing validated configuration.
-- Applying controlled configuration changes.
-- Persisting changes atomically.
-- Rolling back a change when necessary.
+- Applied immediately.
+- Applied through controlled component reinitialization.
+- Applied only after application restart.
 
-Only explicitly authorized properties may be modified through the API. Depending on the property, a change may be applied immediately, require controlled component reinitialization, or require an application restart.
+Manual configuration-file changes require an application restart. Automatic file reload and external-modification detection are not part of the validated behavior.
 
-For runtime changes, the new configuration is persisted only after successful application. If application fails, CMA retains or restores the previous active configuration, attempts to restore the previous operational state, logs the failure and returns an appropriate API error.
+## 9. External Communication Modes
 
-Manual file modifications require an application restart. CMA does not automatically reload the file, detect external modifications, use checksum-based conflict detection or duplicate application configuration in SQLite. Concurrent manual and API modifications are the integrator's responsibility.
+HTTPS is the normal communication mode.
 
-## 12. External Communication Modes
+HTTP may be explicitly enabled through an application configuration property for development, integration or troubleshooting. HTTP and HTTPS are mutually exclusive.
 
-HTTPS is the default and normal communication mode. HTTP and HTTPS are mutually exclusive.
+When HTTP is explicitly enabled:
 
-A boolean application configuration property, tentatively named `forceHttp`, may explicitly enable HTTP for development, integration or troubleshooting. When enabled:
-
-- HTTPS is not automatically enabled as a second mode.
-- HTTPS initialization failure must never cause automatic fallback to HTTP.
+- HTTPS is not enabled simultaneously.
+- HTTPS initialization failure must not automatically fall back to HTTP.
 - Authentication and authorization remain applicable.
 - CMA logs an explicit security warning.
 
-The exact configuration property name and the deployment controls restricting HTTP use remain open technical details.
+The exact configuration property name and deployment controls remain technical details.
 
-## 13. Runtime and Performance Constraints
+## 10. Deployment and Lifecycle
+
+CMA runs as one service on the Linux master module and is managed by `systemd`.
+
+The architecture supports:
+
+- Automatic startup with Linux.
+- Graceful shutdown.
+- Automatic recovery after application crash.
+- Operation without detected supported modules.
+- Dynamic module insertion, removal, replacement and relocation.
+- Operation without Internet access.
+
+Detailed readiness, watchdog, degraded-operation and restart-loop behavior remains to be specified.
+
+## 11. Architectural Constraints
 
 The architecture must support:
 
+- Approximately 16 physical module slots.
 - Approximately 50 module types, potentially with multiple firmware versions.
-- Approximately 10 to 100 data values per module.
+- Approximately 10 to 100 data entries per module.
 - A preferred collection interval of three seconds.
-- A normally acceptable maximum interval of five seconds, with exceptions for slower modules.
-- Sequential physical communication.
-- Dynamic module addition, removal, replacement and relocation.
-- Physical slot-based addressing.
-- Detection results that cannot reliably distinguish deliberate removal from an unresponsive or faulty module.
+- A normally acceptable maximum collection interval of five seconds, with exceptions for slower modules.
+- Sequential backplane communication.
+- Dynamic topology changes.
+- Controlled resource usage on an embedded Linux system.
 
-These constraints do not define the scheduler algorithm, timeout values or retry policies.
+## 12. Open Architectural and Technical Decisions
 
-## 14. Lifecycle Principles
+The following decisions remain open:
 
-`CMA.Host` initializes components in a controlled order, keeps the application configuration validated and active, and coordinates graceful shutdown.
+- Persistence technology and storage schema.
+- Internal FIFO communication mechanism.
+- Queue capacity and backpressure behavior.
+- Detailed scheduler implementation.
+- Physical protocol and request limits.
+- Timeout and retry implementation.
+- Module-definition representation and loading.
+- Configuration-change rollback mechanisms.
+- Readiness and degraded-operation behavior.
 
-The application remains independently operable when no supported module is detected. Module discovery and collection are runtime activities and are not prerequisites for starting the process.
+These decisions must remain consistent with the boundaries and functional behavior defined in this document.
 
-Detailed readiness, degraded-operation, watchdog and restart-loop behavior remains to be specified.
-
-## 15. Open Technical Decisions
-
-The following subjects remain intentionally open:
-
-- Scheduler algorithm, operation priorities, timeouts and retries.
-- Module-definition representation and storage format.
-- Persistence technology and schema.
-- Import/export file format and compatibility rules.
-- Exact HTTP enablement and deployment restrictions.
-- Detailed API and SNMP contracts.
-- Component reinitialization and rollback mechanisms.
-- Startup readiness and degraded-operation behavior.
-
-These subjects must be specified without violating the component boundaries and validated behavior defined here.
-
-## 16. References
+## 13. References
 
 - [CMA overview](overview.md)
 - [Documentation structure and management rules](README.md)
