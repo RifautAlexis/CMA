@@ -9,6 +9,11 @@
 
     <ItemGroup>
       <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+      <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\CMA.Contracts\CMA.Contracts.csproj" />
     </ItemGroup>
 
 </Project>
