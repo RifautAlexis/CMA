@@ -9,11 +9,11 @@ public interface ICoreWorker : IManagedWorker
 
 public class CoreWorker : ICoreWorker
 {
-    private readonly Channel<int> _collectionToCoreChannel;
+    private readonly Channel<IBackplaneMessage> _pollerToCoreChannel;
 
-    public CoreWorker(Channel<int> collectionToCoreChannel)
+    public CoreWorker(Channel<IBackplaneMessage> pollerToCoreChannel)
     {
-        _collectionToCoreChannel = collectionToCoreChannel;
+        _pollerToCoreChannel = pollerToCoreChannel;
         Console.WriteLine("CoreWorker initialized.");
     }
 
@@ -27,11 +27,22 @@ public class CoreWorker : ICoreWorker
     {
         Console.WriteLine("CoreWorker started.");
 
-        while (await _collectionToCoreChannel.Reader.WaitToReadAsync(cancellationToken))
+        while (await _pollerToCoreChannel.Reader.WaitToReadAsync(cancellationToken))
         {
-            if (_collectionToCoreChannel.Reader.TryRead(out int item))
+            if (_pollerToCoreChannel.Reader.TryRead(out IBackplaneMessage item))
             {
                 Console.WriteLine($"CoreWorker received item: {item}");
+                switch (item)
+                {
+                    case DiscoveryMessage discoveryMessage:
+                        // handle discoveryMessage
+                        Console.WriteLine($"CoreWorker received discovery message: {discoveryMessage}");
+                        break;
+                    case CollectionMessage collectionMessage:
+                        // handle collectionMessage
+                        Console.WriteLine($"CoreWorker received collection message: {collectionMessage}");
+                        break;
+                }
             }
         }
     }

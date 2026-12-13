@@ -2,8 +2,9 @@ namespace CMA.Host.LifeCycle;
 
 public class ApplicationLifecycle(
     CoreComponent coreComponent,
-    CollectionComponent collectionComponent,
-    CommunicationComponent communicationComponent
+    BackplanePollerComponent backplanePollerComponent,
+    CommunicationComponent communicationComponent,
+    IHostApplicationLifetime hostApplicationLifetime
 )
     : IHostedService
 {
@@ -23,15 +24,15 @@ public class ApplicationLifecycle(
         await Task.WhenAll(
             communicationComponent.InitializeAsync(cancellationToken),
             coreComponent.InitializeAsync(cancellationToken),
-            collectionComponent.InitializeAsync(cancellationToken)
+            backplanePollerComponent.InitializeAsync(cancellationToken)
         );
 
         // Execute the components in desired order
         var coreTask = coreComponent.ExecuteAsync(executionToken);
-        var collectionTask = collectionComponent.ExecuteAsync(executionToken);
+        var backplanePollerTask = backplanePollerComponent.ExecuteAsync(executionToken);
         var communicationTask = communicationComponent.ExecuteAsync(executionToken);
 
-        _executionTasks = [coreTask, collectionTask, communicationTask];
+        _executionTasks = [coreTask, backplanePollerTask, communicationTask];
         
         _monitorTask = MonitorWorkersAsync();
 
@@ -48,10 +49,10 @@ public class ApplicationLifecycle(
             return;
         }
 
-        _executionCancellation.Cancel();
+        await _executionCancellation.CancelAsync();
 
         await communicationComponent.StopAsync(cancellationToken);
-        await collectionComponent.StopAsync(cancellationToken);
+        await backplanePollerComponent.StopAsync(cancellationToken);
         await coreComponent.StopAsync(cancellationToken);
 
         try
@@ -93,7 +94,9 @@ public class ApplicationLifecycle(
         {
             Console.WriteLine($"Unexpected error in worker tasks: {e}");
             
-            _executionCancellation?.Cancel();
+            await _executionCancellation?.CancelAsync();
+        
+            hostApplicationLifetime.StopApplication();
         }
     }
 }
